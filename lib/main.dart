@@ -30,6 +30,7 @@ class _HomePageState extends State<_HomePage> {
   final _flutterTTS = FlutterTts();
   bool _isLoading = false;
   bool _isProcess = false;
+  bool _isPaused = false;
   String? _error;
   List<Map> _voices = [];
   Map? _currentVoice;
@@ -49,6 +50,8 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _initTTS() async {
     _flutterTTS.setProgressHandler(_onTTSProgressHandler);
+    _flutterTTS.setCompletionHandler(_resetPausedState);
+    _flutterTTS.setCancelHandler(_resetPausedState);
     try {
       await _flutterTTS.setSharedInstance(true);
       await _flutterTTS.setIosAudioCategory(
@@ -108,6 +111,7 @@ class _HomePageState extends State<_HomePage> {
     setState(() {});
     }
   }
+  
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +125,10 @@ class _HomePageState extends State<_HomePage> {
           FloatingActionButton(
             onPressed: _onStopTTSProcess,
             child: Icon(Icons.stop_circle_rounded),
+          ),
+          FloatingActionButton(
+            onPressed: _onPauseContinueTTSProcess,
+            child: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
           ),
         ],
       ),
@@ -210,11 +218,43 @@ class _HomePageState extends State<_HomePage> {
     }
   }
 
+  void _resetPausedState() {
+    if (!mounted) {
+      return;
+    }
+    _isPaused = false;
+    setState(() {});
+  }
+
+  /// Pauses speech at the current word.
+  Future<void> _onPauseTTSProcess() async {
+    await _flutterTTS.pause();
+    _isPaused = true;
+    setState(() {});
+  }
+
+  /// Continues paused speech. On iOS, speak() while paused resumes from where
+  /// it stopped (flutter_tts has no separate resume call).
+  Future<void> _onContinueTTSProcess() async {
+    _isPaused = false;
+    setState(() {});
+    await _flutterTTS.speak(ttsInput);
+  }
+
+  Future<void> _onPauseContinueTTSProcess() async {
+    if (_isPaused) {
+      await _onContinueTTSProcess();
+    } else {
+      await _onPauseTTSProcess();
+    }
+  }
+
   Future<void> _onStopTTSProcess() async {
     try {
       await _flutterTTS.stop();
     } finally {
       _isProcess = false;
+      _isPaused = false;
       _currentWordStart = null;
       _currentWordEnd = null;
       setState(() {});
