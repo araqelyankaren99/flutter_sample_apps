@@ -27,6 +27,7 @@ class _HomePage extends StatefulWidget {
 class _HomePageState extends State<_HomePage> {
   final _flutterTTS = FlutterTts();
   bool _isLoading = false;
+  bool _isProcess = false;
   String? _error;
   List<Map> _voices = [];
   Map? _currentVoice;
@@ -47,6 +48,13 @@ class _HomePageState extends State<_HomePage> {
   Future<void> _initTTS() async {
     _flutterTTS.setProgressHandler(_onTTSProgressHandler);
     try {
+      await _flutterTTS.setSharedInstance(true);
+      await _flutterTTS.setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playback,
+        [IosTextToSpeechAudioCategoryOptions.defaultToSpeaker],
+        IosTextToSpeechAudioMode.defaultMode,
+      );
+      await _flutterTTS.setVolume(1.0);
       if (_isLoading) {
         return;
       }
@@ -78,12 +86,25 @@ class _HomePageState extends State<_HomePage> {
   }
 
   Future<void> _setVoice(Map voice) async {
-    _currentVoice = voice;
+    final previousVoice = _currentVoice;
+    try {
+      await _flutterTTS.stop();
+      _currentWordStart = null;
+      _currentWordEnd = null;
+      _currentVoice = voice;
+      setState(() {});
+
     await _flutterTTS.setVoice({
-      'name': voice['name'],
-      'locale': voice['locale'],
-    });
+      'name': voice['name'].toString(),
+      'locale': voice['locale'].toString(),
+        if (voice['identifier'] != null)
+          'identifier': voice['identifier'].toString(),
+      });
+    } on Object catch (error) {
+      _currentVoice = previousVoice;
+      log('setVoice failed: $error');
     setState(() {});
+    }
   }
 
   @override
@@ -165,7 +186,18 @@ class _HomePageState extends State<_HomePage> {
   }
 
   Future<void> _onStartTTSProcess() async {
-    await _flutterTTS.speak(ttsInput);
+    try {
+      if(_isProcess){
+        return;
+      }
+      _isProcess = true;
+      setState(() {});
+      await _flutterTTS.speak(ttsInput);
+    }
+    finally {
+      _isProcess = false;
+      setState(() {});
+    }
   }
 
   void _onDropDownValueChanged(Map? voice) {
