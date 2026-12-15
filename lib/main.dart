@@ -112,9 +112,17 @@ class _HomePageState extends State<_HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onStartTTSProcess,
-        child: Icon(Icons.speaker_phone),
+      floatingActionButton: Column(
+        children: [
+          FloatingActionButton(
+            onPressed: _onStartTTSProcess,
+            child: Icon(Icons.speaker_phone),
+          ),
+          FloatingActionButton(
+            onPressed: _onStopTTSProcess,
+            child: Icon(Icons.stop_circle_rounded),
+          ),
+        ],
       ),
       body:
           _isLoading
@@ -198,6 +206,17 @@ class _HomePageState extends State<_HomePage> {
     }
     finally {
       _isProcess = false;
+      setState(() {});
+    }
+  }
+
+  Future<void> _onStopTTSProcess() async {
+    try {
+      await _flutterTTS.stop();
+    } finally {
+      _isProcess = false;
+      _currentWordStart = null;
+      _currentWordEnd = null;
       setState(() {});
     }
   }
