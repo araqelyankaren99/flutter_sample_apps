@@ -263,25 +263,6 @@ class _HomePageState extends State<_HomePage> {
       behavior: HitTestBehavior.opaque,
       onTap: _closeKeyboard,
       child: Scaffold(
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 12,
-          children: [
-            FloatingActionButton(
-              onPressed: _onStartTTSProcess,
-              child: Icon(Icons.speaker_phone),
-            ),
-            FloatingActionButton(
-              onPressed: _onStopTTSProcess,
-              child: Icon(Icons.stop_circle_rounded),
-            ),
-            FloatingActionButton(
-              onPressed: _onPauseContinueTTSProcess,
-              child: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
-            ),
-          ],
-        ),
         body:
             _isLoading
                 ? Center(child: CircularProgressIndicator())
@@ -296,83 +277,119 @@ class _HomePageState extends State<_HomePage> {
                   ),
                 )
                 : SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.only(left: 16, right: 16),
-                    child: Center(
-                      child: SingleChildScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            DropdownButton(
-                              value: _currentVoice,
-                              items:
-                                  _voices.map((element) {
-                                    return DropdownMenuItem(
-                                      value: element,
-                                      child: Text(
-                                        '${element['name']} (${element['locale']})',
-                                      ),
-                                    );
-                                  }).toList(),
-                              onChanged: _onDropDownValueChanged,
-                            ),
-                            _configWidget(),
-                            TextField(
-                              controller: _textController,
-                              onChanged: _onTextChanged,
-                              minLines: 3,
-                              maxLines: 6,
-                              decoration: InputDecoration(
-                                labelText: 'Text to speak',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                            SizedBox(height: 16),
-                            RichText(
-                              textAlign: TextAlign.center,
-                              text: TextSpan(
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w300,
-                                  fontSize: 20,
-                                  color: Colors.black,
-                                ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(left: 16, right: 16),
+                          child: Center(
+                            child: SingleChildScrollView(
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.max,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  TextSpan(
-                                    text: _text.substring(
-                                      0,
-                                      _clampIndex(_currentWordStart),
+                                  DropdownButton(
+                                    value: _currentVoice,
+                                    items:
+                                        _voices.map((element) {
+                                          return DropdownMenuItem(
+                                            value: element,
+                                            child: Text(
+                                              '${element['name']} (${element['locale']})',
+                                            ),
+                                          );
+                                        }).toList(),
+                                    onChanged: _onDropDownValueChanged,
+                                  ),
+                                  _configWidget(),
+                                  TextField(
+                                    controller: _textController,
+                                    onChanged: _onTextChanged,
+                                    minLines: 3,
+                                    maxLines: 6,
+                                    decoration: InputDecoration(
+                                      labelText: 'Text to speak',
+                                      border: OutlineInputBorder(),
                                     ),
                                   ),
-                                  if (_currentWordStart != null)
-                                    TextSpan(
-                                      text: _text.substring(
-                                        _clampIndex(_currentWordStart)!,
-                                        _clampIndex(_currentWordEnd),
-                                      ),
+                                  SizedBox(height: 16),
+                                  RichText(
+                                    textAlign: TextAlign.center,
+                                    text: TextSpan(
                                       style: TextStyle(
-                                        color: Colors.white,
-                                        backgroundColor: Colors.purpleAccent,
+                                        fontWeight: FontWeight.w300,
+                                        fontSize: 20,
+                                        color: Colors.black,
                                       ),
+                                      children: [
+                                        TextSpan(
+                                          text: _text.substring(
+                                            0,
+                                            _clampIndex(_currentWordStart),
+                                          ),
+                                        ),
+                                        if (_currentWordStart != null)
+                                          TextSpan(
+                                            text: _text.substring(
+                                              _clampIndex(_currentWordStart)!,
+                                              _clampIndex(_currentWordEnd),
+                                            ),
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              backgroundColor:
+                                                  Colors.purpleAccent,
+                                            ),
+                                          ),
+                                        if (_currentWordEnd != null)
+                                          TextSpan(
+                                            text: _text.substring(
+                                              _clampIndex(_currentWordEnd)!,
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                  if (_currentWordEnd != null)
-                                    TextSpan(
-                                      text: _text.substring(
-                                        _clampIndex(_currentWordEnd)!,
-                                      ),
-                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
+                      _controlButtons(),
+                    ],
                   ),
                 ),
+      ),
+    );
+  }
+
+  Widget _controlButtons() {
+    return Padding(
+      padding: EdgeInsets.only(top: 8, bottom: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 12,
+        children: [
+          FloatingActionButton(
+            heroTag: 'start',
+            onPressed: _onStartTTSProcess,
+            child: Icon(Icons.speaker_phone),
+          ),
+          FloatingActionButton(
+            heroTag: 'stop',
+            onPressed: _onStopTTSProcess,
+            child: Icon(Icons.stop_circle_rounded),
+          ),
+          FloatingActionButton(
+            heroTag: 'pause',
+            onPressed: _onPauseContinueTTSProcess,
+            child: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
+          ),
+        ],
       ),
     );
   }
