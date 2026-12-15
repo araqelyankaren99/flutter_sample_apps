@@ -42,6 +42,8 @@ class _HomePageState extends State<_HomePage> {
   static const double _defaultPitch = 1.0;
   static const double _defaultSpeechRate = 0.5;
 
+  final _textController = TextEditingController(text: ttsInput);
+
   double _volume = _defaultVolume;
   double _pitch = _defaultPitch;
   double _speechRate = _defaultSpeechRate;
@@ -54,7 +56,20 @@ class _HomePageState extends State<_HomePage> {
 
   @override
   void dispose() {
+    _textController.dispose();
     super.dispose();
+  }
+
+  String get _text => _textController.text;
+
+  int? _clampIndex(int? index) => index?.clamp(0, _text.length).toInt();
+
+  Future<void> _onTextChanged(String value) async {
+    _currentWordStart = null;
+    _currentWordEnd = null;
+    _isPaused = false;
+    setState(() {});
+    await _flutterTTS.stop();
   }
 
   Future<void> _applyConfig() async {
@@ -244,103 +259,126 @@ class _HomePageState extends State<_HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 12,
-        children: [
-          FloatingActionButton(
-            onPressed: _onStartTTSProcess,
-            child: Icon(Icons.speaker_phone),
-          ),
-          FloatingActionButton(
-            onPressed: _onStopTTSProcess,
-            child: Icon(Icons.stop_circle_rounded),
-          ),
-          FloatingActionButton(
-            onPressed: _onPauseContinueTTSProcess,
-            child: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
-          ),
-        ],
-      ),
-      body:
-          _isLoading
-              ? Center(child: CircularProgressIndicator())
-              : _error != null
-              ? Center(
-                child: Padding(
-                  padding: EdgeInsets.only(left: 16, right: 16),
-                  child: Text(
-                    _error ?? '',
-                    style: TextStyle(color: Colors.red, fontSize: 15),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _closeKeyboard,
+      child: Scaffold(
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            FloatingActionButton(
+              onPressed: _onStartTTSProcess,
+              child: Icon(Icons.speaker_phone),
+            ),
+            FloatingActionButton(
+              onPressed: _onStopTTSProcess,
+              child: Icon(Icons.stop_circle_rounded),
+            ),
+            FloatingActionButton(
+              onPressed: _onPauseContinueTTSProcess,
+              child: Icon(_isPaused ? Icons.play_arrow : Icons.pause),
+            ),
+          ],
+        ),
+        body:
+            _isLoading
+                ? Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 16, right: 16),
+                    child: Text(
+                      _error ?? '',
+                      style: TextStyle(color: Colors.red, fontSize: 15),
+                    ),
                   ),
-                ),
-              )
-              : SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(left: 16, right: 16),
-                  child: Center(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          DropdownButton(
-                            value: _currentVoice,
-                            items:
-                                _voices.map((element) {
-                                  return DropdownMenuItem(
-                                    value: element,
-                                    child: Text(
-                                      '${element['name']} (${element['locale']})',
-                                    ),
-                                  );
-                                }).toList(),
-                            onChanged: _onDropDownValueChanged,
-                          ),
-                          _configWidget(),
-                          RichText(
-                            textAlign: TextAlign.center,
-                            text: TextSpan(
-                              style: TextStyle(
-                                fontWeight: FontWeight.w300,
-                                fontSize: 20,
-                                color: Colors.black,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: ttsInput.substring(
-                                    0,
-                                    _currentWordStart,
-                                  ),
-                                ),
-                                if (_currentWordStart != null)
-                                  TextSpan(
-                                    text: ttsInput.substring(
-                                      _currentWordStart!,
-                                      _currentWordEnd,
-                                    ),
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      backgroundColor: Colors.purpleAccent,
-                                    ),
-                                  ),
-                                if (_currentWordEnd != null)
-                                  TextSpan(
-                                    text: ttsInput.substring(_currentWordEnd!),
-                                  ),
-                              ],
+                )
+                : SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 16, right: 16),
+                    child: Center(
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            DropdownButton(
+                              value: _currentVoice,
+                              items:
+                                  _voices.map((element) {
+                                    return DropdownMenuItem(
+                                      value: element,
+                                      child: Text(
+                                        '${element['name']} (${element['locale']})',
+                                      ),
+                                    );
+                                  }).toList(),
+                              onChanged: _onDropDownValueChanged,
                             ),
-                          ),
-                        ],
+                            _configWidget(),
+                            TextField(
+                              controller: _textController,
+                              onChanged: _onTextChanged,
+                              minLines: 3,
+                              maxLines: 6,
+                              decoration: InputDecoration(
+                                labelText: 'Text to speak',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            SizedBox(height: 16),
+                            RichText(
+                              textAlign: TextAlign.center,
+                              text: TextSpan(
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w300,
+                                  fontSize: 20,
+                                  color: Colors.black,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: _text.substring(
+                                      0,
+                                      _clampIndex(_currentWordStart),
+                                    ),
+                                  ),
+                                  if (_currentWordStart != null)
+                                    TextSpan(
+                                      text: _text.substring(
+                                        _clampIndex(_currentWordStart)!,
+                                        _clampIndex(_currentWordEnd),
+                                      ),
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        backgroundColor: Colors.purpleAccent,
+                                      ),
+                                    ),
+                                  if (_currentWordEnd != null)
+                                    TextSpan(
+                                      text: _text.substring(
+                                        _clampIndex(_currentWordEnd)!,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+      ),
     );
+  }
+
+  void _closeKeyboard() {
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   Future<void> _onStartTTSProcess() async {
@@ -350,7 +388,7 @@ class _HomePageState extends State<_HomePage> {
       }
       _isProcess = true;
       setState(() {});
-      await _flutterTTS.speak(ttsInput);
+      await _flutterTTS.speak(_text);
     } finally {
       _isProcess = false;
       setState(() {});
@@ -374,7 +412,7 @@ class _HomePageState extends State<_HomePage> {
   Future<void> _onContinueTTSProcess() async {
     _isPaused = false;
     setState(() {});
-    await _flutterTTS.speak(ttsInput);
+    await _flutterTTS.speak(_text);
   }
 
   Future<void> _onPauseContinueTTSProcess() async {
