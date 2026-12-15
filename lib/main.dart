@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_sample_apps/constants.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -54,9 +56,16 @@ class _HomePageState extends State<_HomePage> {
       final data = await _flutterTTS.getVoices;
       List<Map> voices = List<Map>.from(data);
       _voices = voices;
-      print(voices);
+      log(voices.toString());
       if (voices.isNotEmpty) {
-        final firstVoice = _voices.first;
+        final firstVoice = _voices.firstWhere(
+          (voice) => voice['locale'] == 'en-US' && voice['name'] == 'Samantha',
+          orElse:
+              () => _voices.firstWhere(
+                (voice) => voice['locale'] == 'en-US',
+                orElse: () => _voices.first,
+              ),
+        );
         _currentVoice = firstVoice;
         await _setVoice(firstVoice);
       }
@@ -72,7 +81,7 @@ class _HomePageState extends State<_HomePage> {
     _currentVoice = voice;
     await _flutterTTS.setVoice({
       'name': voice['name'],
-      'locale': voice['local'],
+      'locale': voice['locale'],
     });
     setState(() {});
   }
@@ -112,7 +121,7 @@ class _HomePageState extends State<_HomePage> {
                               _voices.map((element) {
                                 return DropdownMenuItem(
                                   value: element,
-                                  child: Text(element['name'].toString()),
+                                  child: Text('${element['name']} (${element['locale']})'),
                                 );
                               }).toList(),
                           onChanged: _onDropDownValueChanged,
