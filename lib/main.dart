@@ -226,15 +226,12 @@ class _HomePageState extends State<_HomePage> {
     setState(() {});
   }
 
-  /// Pauses speech at the current word.
   Future<void> _onPauseTTSProcess() async {
     await _flutterTTS.pause();
     _isPaused = true;
     setState(() {});
   }
 
-  /// Continues paused speech. On iOS, speak() while paused resumes from where
-  /// it stopped (flutter_tts has no separate resume call).
   Future<void> _onContinueTTSProcess() async {
     _isPaused = false;
     setState(() {});
