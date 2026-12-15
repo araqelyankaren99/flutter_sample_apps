@@ -33,6 +33,10 @@ class _HomePageState extends State<_HomePage> {
   bool _isLoading = false;
   bool _isProcess = false;
   bool _isPaused = false;
+  bool _isSpeaking = false;
+  bool _isRestarting = false;
+  bool _restartPending = false;
+  int _speakOffset = 0;
   String? _error;
   List<Map> _voices = [];
   Map? _currentVoice;
@@ -68,6 +72,9 @@ class _HomePageState extends State<_HomePage> {
     _currentWordStart = null;
     _currentWordEnd = null;
     _isPaused = false;
+    _isSpeaking = false;
+    _restartPending = false;
+    _speakOffset = 0;
     setState(() {});
     await _flutterTTS.stop();
   }
@@ -84,6 +91,7 @@ class _HomePageState extends State<_HomePage> {
     _speechRate = _defaultSpeechRate;
     setState(() {});
     await _applyConfig();
+    await _restartSpeechWithNewConfig();
   }
 
   Future<void> _applyPitch(double pitch) async {
@@ -105,6 +113,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _onVolumeChangeEnd(double volume) async {
     await _flutterTTS.setVolume(volume);
+    await _restartSpeechWithNewConfig();
   }
 
   void _onPitchChanged(double pitch) {
@@ -114,6 +123,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _onPitchChangeEnd(double pitch) async {
     await _applyPitch(pitch);
+    await _restartSpeechWithNewConfig();
   }
 
   void _onSpeechRateChanged(double rate) {
@@ -123,6 +133,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _onSpeechRateChangeEnd(double rate) async {
     await _flutterTTS.setSpeechRate(rate);
+    await _restartSpeechWithNewConfig();
   }
 
   Widget _settingSlider({
@@ -195,6 +206,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _initTTS() async {
     _flutterTTS.setProgressHandler(_onTTSProgressHandler);
+    _flutterTTS.setStartHandler(_onTTSStarted);
     _flutterTTS.setCompletionHandler(_resetPausedState);
     _flutterTTS.setCancelHandler(_resetPausedState);
     try {
@@ -404,6 +416,8 @@ class _HomePageState extends State<_HomePage> {
         return;
       }
       _isProcess = true;
+      _speakOffset = 0;
+      _restartPending = false;
       setState(() {});
       await _flutterTTS.speak(_text);
     } finally {
@@ -412,12 +426,39 @@ class _HomePageState extends State<_HomePage> {
     }
   }
 
+  void _onTTSStarted() {
+    _isSpeaking = true;
+  }
+
   void _resetPausedState() {
-    if (!mounted) {
+    if (!mounted || _isRestarting) {
       return;
     }
+    _isSpeaking = false;
     _isPaused = false;
     setState(() {});
+  }
+
+  Future<void> _restartSpeechWithNewConfig() async {
+    final start = _currentWordStart;
+    if (start == null || !(_isSpeaking || _isPaused)) {
+      return;
+    }
+    final from = _clampIndex(start)!;
+    _isRestarting = true;
+    try {
+      await _flutterTTS.stop();
+      await Future.delayed(const Duration(milliseconds: 100));
+    } finally {
+      _isRestarting = false;
+    }
+    _speakOffset = from;
+    if (_isPaused) {
+      _restartPending = true;
+      _isSpeaking = false;
+      return;
+    }
+    await _flutterTTS.speak(_text.substring(from));
   }
 
   Future<void> _onPauseTTSProcess() async {
@@ -429,6 +470,11 @@ class _HomePageState extends State<_HomePage> {
   Future<void> _onContinueTTSProcess() async {
     _isPaused = false;
     setState(() {});
+    if (_restartPending) {
+      _restartPending = false;
+      await _flutterTTS.speak(_text.substring(_speakOffset));
+      return;
+    }
     await _flutterTTS.speak(_text);
   }
 
@@ -446,6 +492,9 @@ class _HomePageState extends State<_HomePage> {
     } finally {
       _isProcess = false;
       _isPaused = false;
+      _isSpeaking = false;
+      _restartPending = false;
+      _speakOffset = 0;
       _currentWordStart = null;
       _currentWordEnd = null;
       setState(() {});
@@ -460,8 +509,8 @@ class _HomePageState extends State<_HomePage> {
   }
 
   void _onTTSProgressHandler(String text, int start, int end, String word) {
-    _currentWordStart = start;
-    _currentWordEnd = end;
+    _currentWordStart = start + _speakOffset;
+    _currentWordEnd = end + _speakOffset;
     setState(() {});
   }
 }
