@@ -13,7 +13,9 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(home: const _HomePage());
+    return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: const _HomePage());
   }
 }
 
