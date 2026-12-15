@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sample_apps/constants.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -14,8 +15,9 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: const _HomePage());
+      debugShowCheckedModeBanner: false,
+      home: const _HomePage(),
+    );
   }
 }
 
@@ -36,6 +38,13 @@ class _HomePageState extends State<_HomePage> {
   Map? _currentVoice;
   int? _currentWordStart;
   int? _currentWordEnd;
+  static const double _defaultVolume = 1.0;
+  static const double _defaultPitch = 1.0;
+  static const double _defaultSpeechRate = 0.5;
+
+  double _volume = _defaultVolume;
+  double _pitch = _defaultPitch;
+  double _speechRate = _defaultSpeechRate;
 
   @override
   void initState() {
@@ -46,6 +55,127 @@ class _HomePageState extends State<_HomePage> {
   @override
   void dispose() {
     super.dispose();
+  }
+
+  Future<void> _applyConfig() async {
+    await _flutterTTS.setVolume(_volume);
+    await _applyPitch(_pitch);
+    await _flutterTTS.setSpeechRate(_speechRate);
+  }
+
+  Future<void> _resetConfig() async {
+    _volume = _defaultVolume;
+    _pitch = _defaultPitch;
+    _speechRate = _defaultSpeechRate;
+    setState(() {});
+    await _applyConfig();
+  }
+
+  Future<void> _applyPitch(double pitch) async {
+    final needsWorkaround =
+        defaultTargetPlatform == TargetPlatform.iOS && _volume < 0.5;
+    if (needsWorkaround) {
+      await _flutterTTS.setVolume(1.0);
+    }
+    await _flutterTTS.setPitch(pitch);
+    if (needsWorkaround) {
+      await _flutterTTS.setVolume(_volume);
+    }
+  }
+
+  void _onVolumeChanged(double volume) {
+    _volume = volume;
+    setState(() {});
+  }
+
+  Future<void> _onVolumeChangeEnd(double volume) async {
+    await _flutterTTS.setVolume(volume);
+  }
+
+  void _onPitchChanged(double pitch) {
+    _pitch = pitch;
+    setState(() {});
+  }
+
+  Future<void> _onPitchChangeEnd(double pitch) async {
+    await _applyPitch(pitch);
+  }
+
+  void _onSpeechRateChanged(double rate) {
+    _speechRate = rate;
+    setState(() {});
+  }
+
+  Future<void> _onSpeechRateChangeEnd(double rate) async {
+    await _flutterTTS.setSpeechRate(rate);
+  }
+
+  Widget _settingSlider({
+    required String title,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+    required ValueChanged<double> onChangeEnd,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$title: ${value.toStringAsFixed(2)}'),
+        Slider(
+          value: value,
+          min: min,
+          max: max,
+          onChanged: onChanged,
+          onChangeEnd: onChangeEnd,
+        ),
+      ],
+    );
+  }
+
+  Widget _changeVolumeWidget() {
+    return _settingSlider(
+      title: 'Volume',
+      value: _volume,
+      min: 0.0,
+      max: 1.0,
+      onChanged: _onVolumeChanged,
+      onChangeEnd: _onVolumeChangeEnd,
+    );
+  }
+
+  Widget _changePitchWidget() {
+    return _settingSlider(
+      title: 'Pitch',
+      value: _pitch,
+      min: 0.5,
+      max: 2.0,
+      onChanged: _onPitchChanged,
+      onChangeEnd: _onPitchChangeEnd,
+    );
+  }
+
+  Widget _changeSpeechRateWidget() {
+    return _settingSlider(
+      title: 'Speech rate',
+      value: _speechRate,
+      min: 0.0,
+      max: 1.0,
+      onChanged: _onSpeechRateChanged,
+      onChangeEnd: _onSpeechRateChangeEnd,
+    );
+  }
+
+  Widget _configWidget() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _changeVolumeWidget(),
+        _changePitchWidget(),
+        _changeSpeechRateWidget(),
+        TextButton(onPressed: _resetConfig, child: Text('Reset to defaults')),
+      ],
+    );
   }
 
   Future<void> _initTTS() async {
@@ -59,7 +189,7 @@ class _HomePageState extends State<_HomePage> {
         [IosTextToSpeechAudioCategoryOptions.defaultToSpeaker],
         IosTextToSpeechAudioMode.defaultMode,
       );
-      await _flutterTTS.setVolume(1.0);
+      await _applyConfig();
       if (_isLoading) {
         return;
       }
@@ -99,24 +229,26 @@ class _HomePageState extends State<_HomePage> {
       _currentVoice = voice;
       setState(() {});
 
-    await _flutterTTS.setVoice({
-      'name': voice['name'].toString(),
-      'locale': voice['locale'].toString(),
+      await _flutterTTS.setVoice({
+        'name': voice['name'].toString(),
+        'locale': voice['locale'].toString(),
         if (voice['identifier'] != null)
           'identifier': voice['identifier'].toString(),
       });
     } on Object catch (error) {
       _currentVoice = previousVoice;
       log('setVoice failed: $error');
-    setState(() {});
+      setState(() {});
     }
   }
-  
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: Column(
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
         children: [
           FloatingActionButton(
             onPressed: _onStartTTSProcess,
@@ -149,53 +281,61 @@ class _HomePageState extends State<_HomePage> {
                 child: Padding(
                   padding: EdgeInsets.only(left: 16, right: 16),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        DropdownButton(
-                          value: _currentVoice,
-                          items:
-                              _voices.map((element) {
-                                return DropdownMenuItem(
-                                  value: element,
-                                  child: Text('${element['name']} (${element['locale']})'),
-                                );
-                              }).toList(),
-                          onChanged: _onDropDownValueChanged,
-                        ),
-                        RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            style: TextStyle(
-                              fontWeight: FontWeight.w300,
-                              fontSize: 20,
-                              color: Colors.black,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: ttsInput.substring(0, _currentWordStart),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.max,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          DropdownButton(
+                            value: _currentVoice,
+                            items:
+                                _voices.map((element) {
+                                  return DropdownMenuItem(
+                                    value: element,
+                                    child: Text(
+                                      '${element['name']} (${element['locale']})',
+                                    ),
+                                  );
+                                }).toList(),
+                            onChanged: _onDropDownValueChanged,
+                          ),
+                          _configWidget(),
+                          RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontWeight: FontWeight.w300,
+                                fontSize: 20,
+                                color: Colors.black,
                               ),
-                              if (_currentWordStart != null)
+                              children: [
                                 TextSpan(
                                   text: ttsInput.substring(
-                                    _currentWordStart!,
-                                    _currentWordEnd,
+                                    0,
+                                    _currentWordStart,
                                   ),
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    backgroundColor: Colors.purpleAccent,
-                                  )
                                 ),
-                              if(_currentWordEnd != null)
-                                TextSpan(
-                                  text: ttsInput.substring(_currentWordEnd!),
-                                ),
-                            ],
+                                if (_currentWordStart != null)
+                                  TextSpan(
+                                    text: ttsInput.substring(
+                                      _currentWordStart!,
+                                      _currentWordEnd,
+                                    ),
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      backgroundColor: Colors.purpleAccent,
+                                    ),
+                                  ),
+                                if (_currentWordEnd != null)
+                                  TextSpan(
+                                    text: ttsInput.substring(_currentWordEnd!),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -205,14 +345,13 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _onStartTTSProcess() async {
     try {
-      if(_isProcess){
+      if (_isProcess) {
         return;
       }
       _isProcess = true;
       setState(() {});
       await _flutterTTS.speak(ttsInput);
-    }
-    finally {
+    } finally {
       _isProcess = false;
       setState(() {});
     }
