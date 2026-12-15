@@ -1,0 +1,13 @@
+{
+  "name": "live-location-servers",
+  "private": true,
+  "description": "Local Socket.IO and SockJS relay servers for the live location sample.",
+  "scripts": {
+    "socketio": "node socket_io_server.js",
+    "sockjs": "node sockjs_server.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.1",
+    "sockjs": "^0.3.24"
+  }
+}

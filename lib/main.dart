@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'live_location/live_location_receiver_screen.dart';
 import 'live_location/live_location_sender_screen.dart';
+import 'socket/socket.dart';
 
 void main() {
   runApp(const MyApp());
@@ -20,8 +21,20 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  SocketTransport _transport = SocketService.transport;
+
+  Future<void> _selectTransport(SocketTransport transport) async {
+    setState(() => _transport = transport);
+    await SocketService.useTransport(transport);
+  }
 
   void _open(BuildContext context, Widget screen) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -36,6 +49,15 @@ class HomeScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 16,
           children: [
+            SegmentedButton<SocketTransport>(
+              segments: [
+                for (final transport in SocketTransport.values)
+                  ButtonSegment(value: transport, label: Text(transport.label)),
+              ],
+              selected: {_transport},
+              onSelectionChanged: (selection) => _selectTransport(selection.single),
+            ),
+            const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () => _open(context, const LiveLocationSenderScreen()),
               icon: const Icon(Icons.share_location),
