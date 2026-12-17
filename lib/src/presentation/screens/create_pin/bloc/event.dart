@@ -15,3 +15,16 @@ class ChangeCreatePinEvent extends CreatePinEvent {
   @override
   List<Object> get props => [pin];
 }
+
+class CreatePinDigitPressedEvent extends CreatePinEvent {
+  const CreatePinDigitPressedEvent({required this.digit});
+
+  final String digit;
+
+  @override
+  List<Object> get props => [digit];
+}
+
+class CreatePinBackspacePressedEvent extends CreatePinEvent {
+  const CreatePinBackspacePressedEvent();
+}

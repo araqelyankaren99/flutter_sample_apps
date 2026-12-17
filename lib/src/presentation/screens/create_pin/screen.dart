@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_sample_apps/src/presentation/screens/create_pin/bloc/bloc.dart';
+import 'package:flutter_sample_apps/src/presentation/screens/create_pin/bloc/event.dart';
+import 'package:flutter_sample_apps/src/presentation/screens/create_pin/bloc/state.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Figma: login_5 (create PIN).
-///
-/// The layout is authored in the design's 375 x 760 logical units and scaled
-/// by a single factor derived from the available size, so it fits small
-/// phones (e.g. 320 x 568) as well as large phones and tablets.
-class CreatePinScreen extends StatefulWidget {
+const _grayBlue = Color(0xFF40566F);
+
+class CreatePinScreen extends StatelessWidget {
   const CreatePinScreen({
     super.key,
     this.pinLength = 4,
@@ -16,35 +17,28 @@ class CreatePinScreen extends StatefulWidget {
 
   final int pinLength;
 
-  /// Called once the user has entered all [pinLength] digits.
   final ValueChanged<String>? onCompleted;
 
   @override
-  State<CreatePinScreen> createState() => _CreatePinScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => CreatePinBloc(pinLength: pinLength),
+      child: BlocListener<CreatePinBloc, CreatePinState>(
+        listenWhen: (_, current) => current is CreatePinCompleted,
+        listener: (_, state) => onCompleted?.call(state.pin),
+        child: const _CreatePinView(),
+      ),
+    );
+  }
 }
 
-class _CreatePinScreenState extends State<CreatePinScreen> {
-  static const _grayBlue = Color(0xFF40566F);
-
-  String _pin = '';
-
-  void _onDigit(String digit) {
-    if (_pin.length >= widget.pinLength) return;
-    HapticFeedback.selectionClick();
-    setState(() => _pin += digit);
-    if (_pin.length == widget.pinLength) {
-      widget.onCompleted?.call(_pin);
-    }
-  }
-
-  void _onBackspace() {
-    if (_pin.isEmpty) return;
-    HapticFeedback.selectionClick();
-    setState(() => _pin = _pin.substring(0, _pin.length - 1));
-  }
+class _CreatePinView extends StatelessWidget {
+  const _CreatePinView();
 
   @override
   Widget build(BuildContext context) {
+    final bloc = context.read<CreatePinBloc>();
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -66,16 +60,25 @@ class _CreatePinScreenState extends State<CreatePinScreen> {
                     const Spacer(flex: 2),
                     _Header(scale: scale),
                     const Spacer(flex: 3),
-                    _PinDots(
-                      scale: scale,
-                      length: widget.pinLength,
-                      filled: _pin.length,
+                    BlocBuilder<CreatePinBloc, CreatePinState>(
+                      builder:
+                          (context, state) => _PinDots(
+                            scale: scale,
+                            length: bloc.pinLength,
+                            filled: state.pin.length,
+                          ),
                     ),
                     const Spacer(flex: 3),
                     _Keypad(
                       scale: scale,
-                      onDigit: _onDigit,
-                      onBackspace: _onBackspace,
+                      onDigit: (digit) {
+                        HapticFeedback.selectionClick();
+                        bloc.add(CreatePinDigitPressedEvent(digit: digit));
+                      },
+                      onBackspace: () {
+                        HapticFeedback.selectionClick();
+                        bloc.add(const CreatePinBackspacePressedEvent());
+                      },
                     ),
                     const Spacer(flex: 1),
                   ],
@@ -143,7 +146,7 @@ class _Header extends StatelessWidget {
               fontFamily: 'Poppins',
               fontWeight: FontWeight.w700,
               fontSize: 24 * scale,
-              color: _CreatePinScreenState._grayBlue,
+              color: _grayBlue,
             ),
           ),
           SizedBox(height: 8 * scale),
@@ -153,7 +156,7 @@ class _Header extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 12 * scale,
-              color: _CreatePinScreenState._grayBlue,
+              color: _grayBlue,
             ),
           ),
         ],
@@ -213,18 +216,12 @@ class _Keypad extends StatelessWidget {
     final cell = 88 * scale;
 
     Widget digit(String d) => _KeyCell(
-          size: cell,
-          child: _DigitKey(
-            digit: d,
-            scale: scale,
-            onPressed: () => onDigit(d),
-          ),
-        );
+      size: cell,
+      child: _DigitKey(digit: d, scale: scale, onPressed: () => onDigit(d)),
+    );
 
-    Widget row(List<Widget> cells) => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: cells,
-        );
+    Widget row(List<Widget> cells) =>
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: cells);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -329,9 +326,7 @@ class _DigitKeyState extends State<_DigitKey> {
                     fontFamily: 'Poppins',
                     fontSize: 32 * widget.scale,
                     height: 1.5,
-                    color: _pressed
-                        ? Colors.white
-                        : _CreatePinScreenState._grayBlue,
+                    color: _pressed ? Colors.white : _grayBlue,
                   ),
                 ),
               ],
