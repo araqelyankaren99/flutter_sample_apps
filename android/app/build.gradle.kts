@@ -5,6 +5,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+
+val webauthnKotlinVer = "1.1.3"
+val biometricVer = "1.1.0"
+val fragmentKtxVer = "1.8.9"
+val roomVer = "2.8.4"
+val retrofitVer = "3.0.0"
+val okhttpVer = "5.3.2"
+
+val coreKtxVer = "1.15.0"
+val coroutinesVer = "1.11.0"
+
 android {
     namespace = "com.example.flutter_sample_apps"
     compileSdk = 36
@@ -39,6 +50,25 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    api("com.linecorp:webauthn-kotlin:$webauthnKotlinVer")
+
+    api("androidx.biometric:biometric:$biometricVer")
+    api("androidx.fragment:fragment-ktx:$fragmentKtxVer")
+
+    implementation("androidx.room:room-runtime:$roomVer")
+    implementation("androidx.room:room-ktx:$roomVer")
+    ksp("androidx.room:room-compiler:$roomVer")
+
+    implementation("com.squareup.retrofit2:retrofit:$retrofitVer")
+    implementation("com.squareup.retrofit2:converter-gson:$retrofitVer")
+    implementation("com.squareup.okhttp3:okhttp:$okhttpVer")
+    implementation("com.squareup.okhttp3:logging-interceptor:$okhttpVer")
+    implementation("com.squareup.okhttp3:okhttp-urlconnection:$okhttpVer")
+    implementation("androidx.core:core-ktx:$coreKtxVer")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVer")
 }
 
 flutter {
