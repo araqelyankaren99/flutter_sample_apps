@@ -1,7 +1,7 @@
 package com.example.flutter_sample_apps
 
 import androidx.annotation.NonNull
-import com.sparsa.dix.fido.LineFidoHandler
+import com.example.flutter_sample_apps.fido.LineFidoHandler
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel

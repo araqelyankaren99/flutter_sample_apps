@@ -1,8 +1,6 @@
 package com.example.flutter_sample_apps.fido
 
 import androidx.fragment.app.FragmentActivity
-import com.sparsa.commonmobile.fido.LineFidoException
-import com.sparsa.commonmobile.fido.LineFidoLegacyDispatcher
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope

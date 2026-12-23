@@ -1,4 +1,4 @@
-package com.example.flutter_sample_apps
+package com.example.flutter_sample_apps.fido
 
 import android.content.Context
 import androidx.biometric.BiometricPrompt
@@ -321,9 +321,9 @@ class LineFidoClient(
             if (!isRegistration &&
                 cause is WebAuthnException.CoreException.NotAllowedException
             ) {
-                if (isBiometricCancellation(cause)) {
-                    throw LineFidoException.Cancelled(cause.message, cause)
-                }
+                // The library uses NotAllowedException both for prompt errors and for
+                // "no matching credential"; only the latter has no prompt error as cause.
+                if (findPromptError(cause) != null) throw classify(cause)
                 throw LineFidoException.CredentialNotFound(cause.message, cause)
             }
             throw classify(cause)
@@ -374,19 +374,22 @@ class LineFidoClient(
             when (t) {
                 is WebAuthnException.AuthenticationException.KeyPermanentlyInvalidatedException ->
                     return LineFidoException.KeyInvalidated(t.message, t)
-                is WebAuthnException.CoreException.NotAllowedException ->
-                    return LineFidoException.Cancelled(t.message, t)
+                is WebAuthnException.CoreException.NotAllowedException -> {
+                    // The library wraps the prompt's error code in the cause.
+                    val code = findBiometricErrorCode(t)
+                    return if (code == null || isCancellation(code)) {
+                        LineFidoException.Cancelled(t.message, t)
+                    } else {
+                        classifyBiometric(code, t)
+                    }
+                }
                 is WebAuthnException.KeyNotFoundException ->
                     return LineFidoException.KeyInvalidated(t.message, t)
                 is WebAuthnException.RpException ->
                     return LineFidoException.Underlying(t)
             }
 
-            val biometricCode = when (t) {
-                is AuthenticationHandler.AuthenticationErrorException -> t.errorCode
-                is AuthenticationHandler.AuthenticationFailedException -> t.errorCode
-                else -> null
-            }
+            val biometricCode = findBiometricErrorCode(t)
             if (biometricCode != null) {
                 return classifyBiometric(biometricCode, t)
             }
@@ -410,25 +413,25 @@ class LineFidoClient(
             else -> LineFidoException.Underlying(cause)
         }
 
-        private fun isBiometricCancellation(t: Throwable?): Boolean {
-            var cur: Throwable? = t
-            var hops = 0
-            while (cur != null && hops < 8) {
-                hops += 1
-                val code = when (cur) {
-                    is AuthenticationHandler.AuthenticationErrorException -> cur.errorCode
-                    is AuthenticationHandler.AuthenticationFailedException -> cur.errorCode
-                    else -> null
-                }
-                when (code) {
-                    BiometricPrompt.ERROR_CANCELED,
-                    BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-                    BiometricPrompt.ERROR_USER_CANCELED -> return true
-                }
-                cur = cur.cause
-            }
-            return false
+        private fun isCancellation(code: Int): Boolean = when (code) {
+            BiometricPrompt.ERROR_CANCELED,
+            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+            BiometricPrompt.ERROR_USER_CANCELED -> true
+            else -> false
         }
+
+        private fun findPromptError(t: Throwable?): Throwable? =
+            generateSequence(t) { it.cause }.take(8).firstOrNull {
+                it is AuthenticationHandler.AuthenticationErrorException ||
+                    it is AuthenticationHandler.AuthenticationFailedException
+            }
+
+        private fun findBiometricErrorCode(t: Throwable?): Int? =
+            when (val error = findPromptError(t)) {
+                is AuthenticationHandler.AuthenticationErrorException -> error.errorCode
+                is AuthenticationHandler.AuthenticationFailedException -> error.errorCode
+                else -> null
+            }
 
         private fun isAndroidKeyPermanentlyInvalidated(t: Throwable): Boolean {
             var cur: Throwable? = t

@@ -1,4 +1,4 @@
-package com.example.flutter_sample_apps
+package com.example.flutter_sample_apps.fido
 
 import com.linecorp.webauthn.model.AttestationConveyancePreference
 import com.linecorp.webauthn.model.COSEAlgorithmIdentifier
@@ -72,6 +72,7 @@ internal class Fido2RelyingPartyImpl(
             )
         )
 
+        response.throwIfFailed()
         resultHolder.token = response.accessJwt
         resultHolder.credentialId = result.id
         resultHolder.userVerified = true
@@ -125,8 +126,16 @@ internal class Fido2RelyingPartyImpl(
                 type = result.type,
             )
         )
+        response.throwIfFailed()
         resultHolder.token = response.accessJwt
         resultHolder.credentialId = result.id
         resultHolder.userVerified = true
+    }
+
+    // The server can report a rejected ceremony in the body of an HTTP 200 response.
+    private fun SendResponseResult.throwIfFailed() {
+        if (status.equals("failed", ignoreCase = true)) {
+            error(errorMessage?.takeIf { it.isNotBlank() } ?: "FIDO server rejected the response")
+        }
     }
 }

@@ -1,4 +1,4 @@
-package com.example.flutter_sample_apps
+package com.example.flutter_sample_apps.fido
 
 import com.linecorp.webauthn.model.AuthenticatorSelectionCriteria
 import com.linecorp.webauthn.model.ClientExtensionInput
