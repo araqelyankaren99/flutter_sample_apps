@@ -1,4 +1,3 @@
-import CommonMobile
 import Flutter
 import Foundation
 
@@ -19,7 +18,8 @@ final class LineFidoHandler {
 
     private func onCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         let args = (call.arguments as? [String: Any]) ?? [:]
-        Task {
+        // Flutter expects the result to be delivered on the main thread.
+        Task { @MainActor in
             do {
                 let json = try await dispatcher.dispatch(method: call.method, args: args)
                 result(json)

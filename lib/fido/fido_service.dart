@@ -28,10 +28,11 @@ class FidoResult {
   final bool alreadyRegistered;
 }
 
-/// Calls the Android FIDO implementation (`LineFidoHandler.kt`).
+/// Calls the native FIDO implementations (`LineFidoHandler.kt` and
+/// `LineFidoHandler.swift`).
 ///
 /// Methods throw a [PlatformException] on failure; its code is one of the
-/// `legacyChannelCode` values defined in `LineFidoClient.kt`.
+/// `legacyChannelCode` values defined in `LineFidoClient`.
 class FidoService {
   const FidoService({required this.serverUrl});
 

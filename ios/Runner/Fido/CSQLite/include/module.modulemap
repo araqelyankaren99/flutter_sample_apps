@@ -1,0 +1,5 @@
+module CSQLite {
+  header "CSQLite.h"
+  link "sqlite3"
+  export *
+}

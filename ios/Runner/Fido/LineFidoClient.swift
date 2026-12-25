@@ -310,6 +310,10 @@ public final class LineFidoClient: @unchecked Sendable {
         switch err {
         case .coreError(.notAllowedError, _):
             return .cancelled
+        case .coreError(.constraintError, _):
+            // Neither Face ID / Touch ID nor a passcode is usable. Declining the
+            // Face ID permission alone falls back to the passcode instead.
+            return .noBiometric
         case .keyStorageError(let storageErr, _, _):
             return classifyKeyStorageError(storageErr)
         case .laError(let laErr):

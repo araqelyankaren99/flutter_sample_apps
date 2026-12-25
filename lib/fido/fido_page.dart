@@ -43,9 +43,15 @@ class _FidoPageState extends State<FidoPage> {
     try {
       status = await action(FidoService(serverUrl: serverUrl), username);
     } on PlatformException catch (e) {
-      status = 'Failed (${e.code}): ${e.message}';
+      status = switch (e.code) {
+        '11' =>
+          'Set up a screen lock, Face ID or fingerprint in the device '
+              'settings, then try again.',
+        '10' || '13' => 'Cancelled.',
+        _ => 'Failed (${e.code}): ${e.message}',
+      };
     } on MissingPluginException {
-      status = 'FIDO is only available on Android.';
+      status = 'FIDO is only available on Android and iOS.';
     }
     if (!mounted) return;
     setState(() {

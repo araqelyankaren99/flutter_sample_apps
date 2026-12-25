@@ -54,10 +54,11 @@ final class Fido2RelyingParty: RelyingParty {
                     type: "public-key"
                 )
             )
+            if let error = rejection(of: response) { return .failure(error) }
             resultHolder.token = response.accessJwt
             resultHolder.credentialId = result.id.toBase64Url()
             resultHolder.userVerified = true
-            return .success(response.status == "ok" || response.accessJwt != nil)
+            return .success(true)
         } catch {
             return .failure(error)
         }
@@ -110,13 +111,28 @@ final class Fido2RelyingParty: RelyingParty {
                     type: "public-key"
                 )
             )
+            if let error = rejection(of: response) { return .failure(error) }
             resultHolder.token = response.accessJwt
             resultHolder.credentialId = result.id.toBase64Url()
             resultHolder.userVerified = true
-            return .success(response.status == "ok" || response.accessJwt != nil)
+            return .success(true)
         } catch {
             return .failure(error)
         }
+    }
+
+    // The library reports `.success(false)` as a success, so a ceremony the server
+    // rejected in an HTTP 200 body has to be returned as a failure instead.
+    private func rejection(of response: SendResponseResult) -> Error? {
+        let failed = response.status?.caseInsensitiveCompare("failed") == .orderedSame
+        guard failed || (response.status != "ok" && response.accessJwt == nil) else { return nil }
+        let message = response.errorMessage ?? ""
+        return LineFidoError.underlying(NSError(
+            domain: "LineFido",
+            code: -2,
+            userInfo: [NSLocalizedDescriptionKey:
+                       message.isEmpty ? "FIDO server rejected the response" : message]
+        ))
     }
 
     private func malformedResponseError(_ endpoint: String) -> Error {
